@@ -26,6 +26,15 @@ h1{font-family:"Hiragino Mincho ProN","Yu Mincho","游明朝",serif;font-size:22
 main{padding:14px 12px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px;margin:0 0 14px;scroll-margin-top:12px}
 .card.done{border-color:var(--ok)}
+.qc{flex:1;min-width:0}
+.fs{display:none;font-size:13px;color:var(--ok);margin-top:2px}
+.card.done .qh{cursor:pointer}
+.card.fold{padding:10px 14px;margin-bottom:8px}
+.card.fold>*:not(.qh){display:none}
+.card.fold .qh{margin-bottom:0}
+.card.fold .fs{display:block}
+.card.fold .qt{font-size:16px;padding-top:1px}
+.card.fold .no{width:28px;height:28px;font-size:15px}
 .qh{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
 .no{flex:none;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center}
 .card.done .no{background:var(--ok)}
@@ -147,6 +156,8 @@ var API = 'https://script.google.com/macros/s/AKfycbzODhZcNZLI52k-ezXR90J7GOZmXh
 var K = (location.search.match(/[?&]k=([^&]+)/) || [])[1] || '';
 var B = null, Q = [], QI = {}, S = {A:{}, M:{}, T:{}, log:[]}, IMG = {}, asked = {};
 var OPENKEY = 'board_open_' + K;
+var FOLD = null, resort = false;
+function folded(q){ return !!(FOLD && FOLD[q.id] && isDone(q)); }
 function esc(x){ return String(x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function fmt(t){ if (!t) return ''; var d = new Date(t), p = function(n){ return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + p(d.getMinutes()); }
 function $(id){ return document.getElementById(id); }
@@ -166,7 +177,7 @@ function needImgs(secId){
     .catch(function(){ asked[secId] = 0; });
 }
 function build(b){
-  B = b; Q = b.questions || []; QI = {}; Q.forEach(function(q, i){ QI[q.id] = i; });
+  B = b; FOLD = null; Q = b.questions || []; QI = {}; Q.forEach(function(q, i){ QI[q.id] = i; });
   document.title = b.title || document.title;
   $('ttl').textContent = b.title || ''; $('lead').innerHTML = b.lead || ''; $('foot').textContent = b.foot || '';
   $('who').textContent = b.user ? b.user + ' さん' : ''; $('who').style.display = b.user ? '' : 'none';
@@ -186,7 +197,7 @@ function build(b){
   });
   Q.forEach(function(q){
     var c = document.createElement('section'); c.className = 'card'; c.id = q.id;
-    var h = '<div class="qh"><div class="no"></div><div class="qt">' + esc(q.t) + '</div></div>';
+    var h = '<div class="qh"><div class="no"></div><div class="qc"><div class="qt">' + esc(q.t) + '</div><div class="fs"></div></div></div>';
     if (q.why) h += '<p class="why">' + esc(q.why) + '</p>';
     if (q.img) h += (q.link ? '<a href="' + esc(q.link) + '" target="_blank" rel="noopener">' : '') + '<img class="pic' + (q.thumb ? ' th' : '') + '" alt="" data-img="' + q.img + '">' + (q.link ? '</a>' : '');
     if (q.link) h += '<p class="cap"><a class="open" href="' + esc(q.link) + '" target="_blank" rel="noopener">▶ ' + esc(q.linkLabel || 'マニュアルを開く') + '</a></p>';
@@ -209,7 +220,8 @@ function paint(){
   Q.forEach(function(q){
     var card = $(q.id), v = S.A[q.id], later = isLater(q), done = isDone(q), target = $('it_' + (later ? 'later' : q.sec));
     if (card.parentNode !== target) { moved = true; }
-    card.className = 'card' + (done ? ' done' : '') + (later ? ' lt' : '') + (isMtg(q) ? ' mt' : '');
+    card.className = 'card' + (done ? ' done' : '') + (later ? ' lt' : '') + (isMtg(q) ? ' mt' : '') + (folded(q) ? ' fold' : '');
+    card.querySelector('.fs').textContent = folded(q) ? (q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
     Array.prototype.forEach.call(card.querySelectorAll('.opt'), function(b){ var on = b.getAttribute('data-v') === v; b.className = b.className.replace(/ on$/, '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var ta = card.querySelector('textarea');
     if (document.activeElement !== ta && ta.value !== (S.M[q.id] || '')) { ta.value = S.M[q.id] || ''; var dm = card.querySelector('details.memo'); if (dm && ta.value) dm.open = true; }
@@ -219,8 +231,9 @@ function paint(){
     per[q.sec] = per[q.sec] || [0, 0]; per[q.sec][1]++; if (done) { per[q.sec][0]++; n++; } if (later) m++; if (isMtg(q)) g++;
     if (S.T[q.id] > last) last = S.T[q.id];
   });
-  if (moved) {
-    Q.forEach(function(q){ $('it_' + (isLater(q) ? 'later' : q.sec)).appendChild($(q.id)); });
+  if (moved || resort) {
+    resort = false;
+    Q.filter(function(q){ return !folded(q); }).concat(Q.filter(folded)).forEach(function(q){ $('it_' + (isLater(q) ? 'later' : q.sec)).appendChild($(q.id)); });
   }
   (B.sections || []).forEach(function(s){
     var p = per[s.id] || [0, 0], el = $('sp_' + s.id); el.textContent = p[0] + ' / ' + p[1]; el.className = 'sp' + (p[1] && p[0] === p[1] ? ' all' : '');
@@ -241,7 +254,7 @@ function paint(){
   });
   $('logbox').style.display = (S.log && S.log.length) ? '' : 'none';
 }
-function take(x){ if (!x) return; S = {A: x.A || {}, M: x.M || {}, T: x.T || {}, log: x.log || []}; paint(); }
+function take(x){ if (!x) return; S = {A: x.A || {}, M: x.M || {}, T: x.T || {}, log: x.log || []}; if (B && !FOLD) { FOLD = {}; Q.forEach(function(q){ if (isDone(q)) FOLD[q.id] = 1; }); resort = true; } paint(); }
 var busy = 0, ready = false;
 function send(q, k, v){
   if (k === 'a') S.A[q] = v; else S.M[q] = v; paint();
@@ -297,6 +310,8 @@ function nextIn(q){
 form.addEventListener('click', function(e){
   var t = e.target, lt = t.closest ? t.closest('.later') : null, b = t.closest ? t.closest('.opt') : null;
   if (lt) { var id = lt.getAttribute('data-later'); send(id, 'a', S.A[id] === '保留' ? '' : '保留'); return; }
+  var hd = t.closest ? t.closest('.qh') : null;
+  if (hd && FOLD && hd.parentNode.id in QI && isDone(Q[QI[hd.parentNode.id]])) { FOLD[hd.parentNode.id] = FOLD[hd.parentNode.id] ? 0 : 1; paint(); return; }
   var ud = t.closest ? t.closest('.undo') : null;
   if (ud) { var u = ud.getAttribute('data-undo'); if (S.A[u]) send(u, 'a', ''); if ((S.M[u] || '').trim()) send(u, 'm', ''); return; }
   if (!b) return;
