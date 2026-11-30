@@ -307,7 +307,7 @@ function dash(d){
   d.boards = d.boards.slice().sort(function(x, y){ return (x.old || '9').localeCompare(y.old || '9'); });      /* まだの項目の依頼日が、いちばん古い人から */
   W.sort(function(x, y){ return ((y.it.urgent ? 1 : 0) - (x.it.urgent ? 1 : 0)) || (x.it.asked || '9').localeCompare(y.it.asked || '9'); });
   if (W.length) {
-    h += '<details class="db" id="db_old"' + (open.db_old === false ? '' : ' open') + '><summary><span class="dn">止まっているもの</span><span class="dc"><b>' + W.length + '</b> 件</span><span class="dbar"></span><span class="dtags"><em>依頼日の古い順</em></span><span class="dl">' + (W[0].it.asked ? 'いちばん古い' + askLab(W[0].it.asked) : '') + '</span></summary><table class="dt">';
+    h += '<details class="db" id="db_old"' + (open.db_old === false ? '' : ' open') + '><summary><span class="dn">止まっているもの</span><span class="dc"><b>' + W.length + '</b> 件</span><span class="dbar"></span><span class="dtags"><em>急ぎ → 依頼日の古い順</em></span><span class="dl">' + (function(){ var m = ''; W.forEach(function(w){ if (w.it.asked && (!m || w.it.asked < m)) m = w.it.asked; }); return m ? 'いちばん古い' + askLab(m) : ''; })() + '</span></summary><table class="dt">';
     W.slice(0, 15).forEach(function(w){
       var n = askDays(w.it.asked), lab = w.it.kind === 'mtg' ? 'MTGで相談' : w.it.kind === 'later' ? 'あとに回した' : 'まだ';
       h += '<tr class="k_' + (w.it.kind || 'none') + '"><td>' + (w.it.urgent ? '<b class="urg">急ぎ</b>' : '') + '<b>' + esc(w.u) + ' さん</b>　' + esc(w.it.t) + '</td><td><span class="chip">' + lab + '</span><div class="da' + (n != null && n >= 7 ? ' old' : '') + '">' + askLab(w.it.asked) + '</div></td></tr>';
