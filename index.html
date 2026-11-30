@@ -123,6 +123,8 @@ tr.sh td{background:var(--rule);font-weight:700;font-size:13px}
 .chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;background:#f1eee8;color:var(--sub)}
 tr.k_done .chip{background:#e1f1e7;color:var(--ok);font-weight:700}tr.k_mtg .chip{background:#edf3f8;color:#2b5a8c;font-weight:700}tr.k_later .chip{background:#f4efe6;color:#7a6a45}
 .dm{font-size:13px;color:#444;background:var(--rule);border-radius:8px;padding:6px 8px;margin-top:4px;white-space:pre-wrap}.da{font-size:11px;color:var(--sub);margin-top:2px}.da.old{color:#b3261e;font-weight:700}
+.ask{font-size:12px;color:var(--sub);margin-top:2px}.ask:empty{display:none}.ask.old{color:#b3261e;font-weight:700}
+.oldest{margin:0 0 12px}.oldest a{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:10px;padding:10px 12px;color:inherit;text-decoration:none;font-size:14px;line-height:1.5}
 #nav:empty{display:none}#nav{margin-top:10px}
 .navb{display:inline-block;font-weight:700;font-size:15px;color:#fff;background:#3a3d4d;border-radius:10px;padding:10px 16px;text-decoration:none;min-height:44px}
 .btns{display:flex;gap:8px;flex:none}
@@ -197,7 +199,7 @@ function build(b){
   });
   Q.forEach(function(q){
     var c = document.createElement('section'); c.className = 'card'; c.id = q.id;
-    var h = '<div class="qh"><div class="no"></div><div class="qc"><div class="qt">' + esc(q.t) + '</div><div class="fs"></div></div></div>';
+    var h = '<div class="qh"><div class="no"></div><div class="qc"><div class="qt">' + esc(q.t) + '</div><div class="ask"></div><div class="fs"></div></div></div>';
     if (q.why) h += '<p class="why">' + esc(q.why) + '</p>';
     if (q.img) h += (q.link ? '<a href="' + esc(q.link) + '" target="_blank" rel="noopener">' : '') + '<img class="pic' + (q.thumb ? ' th' : '') + '" alt="" data-img="' + q.img + '">' + (q.link ? '</a>' : '');
     if (q.link) h += '<p class="cap"><a class="open" href="' + esc(q.link) + '" target="_blank" rel="noopener">▶ ' + esc(q.linkLabel || 'マニュアルを開く') + '</a></p>';
@@ -221,6 +223,8 @@ function paint(){
     var card = $(q.id), v = S.A[q.id], later = isLater(q), done = isDone(q), target = $('it_' + (later ? 'later' : q.sec));
     if (card.parentNode !== target) { moved = true; }
     card.className = 'card' + (done ? ' done' : '') + (later ? ' lt' : '') + (isMtg(q) ? ' mt' : '') + (folded(q) ? ' fold' : '');
+    var ak = card.querySelector('.ask'), ad = done ? null : askDays(q.asked);      /* 依頼日＝まだのものにだけ出す。7日以上は赤 */
+    ak.textContent = ad == null ? '' : askLab(q.asked); ak.className = 'ask' + (ad != null && ad >= 7 ? ' old' : '');
     card.querySelector('.fs').textContent = folded(q) ? (q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
     Array.prototype.forEach.call(card.querySelectorAll('.opt'), function(b){ var on = b.getAttribute('data-v') === v; b.className = b.className.replace(/ on$/, '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var ta = card.querySelector('textarea');
@@ -233,7 +237,8 @@ function paint(){
   });
   if (moved || resort) {
     resort = false;
-    Q.filter(function(q){ return !folded(q); }).concat(Q.filter(folded)).forEach(function(q){ $('it_' + (isLater(q) ? 'later' : q.sec)).appendChild($(q.id)); });
+    /* まだのものは、依頼日の古い順（同じ日は元の順）。済んで畳んだものは後ろ */
+    Q.filter(function(q){ return !folded(q); }).sort(function(x, y){ return (isDone(x) - isDone(y)) || (x.asked || '9').localeCompare(y.asked || '9') || (QI[x.id] - QI[y.id]); }).concat(Q.filter(folded)).forEach(function(q){ $('it_' + (isLater(q) ? 'later' : q.sec)).appendChild($(q.id)); });
   }
   (B.sections || []).forEach(function(s){
     var p = per[s.id] || [0, 0], el = $('sp_' + s.id); el.textContent = p[0] + ' / ' + p[1]; el.className = 'sp' + (p[1] && p[0] === p[1] ? ' all' : '');
@@ -246,6 +251,12 @@ function paint(){
   var now = $('now'), all = Q.length && n === Q.length;
   now.className = 'now' + (all ? ' all' : '');
   now.textContent = all ? 'すべていただきました。ありがとうございます！（最後の更新 ' + fmt(last) + '）' : 'いまの状況：全部で ' + Q.length + ' 件・済み ' + n + ' 件' + (g ? '・MTGで相談 ' + g + ' 件' : '') + (m ? '・あとに回した ' + m + ' 件' : '') + (last ? '（最後の更新 ' + fmt(last) + '）' : '');
+  /* どれから始めるか＝まだの中で、依頼日がいちばん古いもの（あとに回したものは除く）への近道 */
+  var od = $('oldest'), o1 = null;
+  if (!od) { od = document.createElement('p'); od.id = 'oldest'; od.className = 'oldest'; form.parentNode.insertBefore(od, form); }
+  Q.forEach(function(q){ if (!isDone(q) && !isLater(q) && !isMtg(q) && q.asked && (!o1 || q.asked < o1.asked)) o1 = q; });
+  od.style.display = o1 ? '' : 'none';
+  if (o1) od.innerHTML = '<a href="#' + o1.id + '" data-go="' + o1.id + '">▶ まずはこちらから：<b>' + esc(o1.t.slice(0, 28)) + (o1.t.length > 28 ? '…' : '') + '</b>（' + askLab(o1.asked) + '）</a>';
   var ol = $('log'); ol.innerHTML = '';
   (S.log || []).slice().reverse().forEach(function(e){
     var q = Q[QI[e.q]]; if (!q) return; var li = document.createElement('li');
@@ -322,6 +333,13 @@ function nextIn(q){
   for (var k = i + 1; k < cards.length; k++) { if (!isDone(Q[QI[cards[k].id]])) return cards[k]; }
   return null;
 }
+document.addEventListener('click', function(e){
+  var a = e.target.closest ? e.target.closest('a[data-go]') : null; if (!a) return;
+  e.preventDefault(); var c = $(a.getAttribute('data-go')); if (!c) return;
+  var d = c.closest('details'); if (d && !d.open) d.open = true;
+  if (FOLD && FOLD[c.id]) { FOLD[c.id] = 0; paint(); }
+  setTimeout(function(){ c.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60);
+});
 form.addEventListener('click', function(e){
   var t = e.target, lt = t.closest ? t.closest('.later') : null, b = t.closest ? t.closest('.opt') : null;
   if (lt) { var id = lt.getAttribute('data-later'); send(id, 'a', S.A[id] === '保留' ? '' : '保留'); return; }
