@@ -166,9 +166,10 @@ function esc(x){ return String(x).replace(/[&<>"]/g, function(c){ return {'&':'&
 function fmt(t){ if (!t) return ''; var d = new Date(t), p = function(n){ return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + p(d.getMinutes()); }
 function $(id){ return document.getElementById(id); }
 var form = $('form'), stat = $('stat');
-/* 神田の対応（2026-12-02）＝答えをもらったあと、こちらが対応したかを見せる。答えが対応のあとに変わったら、未対応に戻す */
+/* 対応の印（2026-12-02）＝答えをもらったあと、こちらが対応したかを見せる。答えが対応のあとに変わったら、未対応に戻す */
+var KL = '対応';      /* 呼び名は裏側から受け取る（殻には名前を入れない） */
 function kdS(k, at){ return (!k || !k.s || (at && k.t < at)) ? '未' : k.s; }
-function kdHtml(k, at, me){ var s = kdS(k, at), live = k && k.s && !(at && k.t < at), lab = s === '済' ? '対応済み' : s === '中' ? '対応中' : (me ? 'これから対応します' : '未対応'); return '<span class="kd kd' + (s === '済' ? 2 : s === '中' ? 1 : 0) + '">神田の対応：' + lab + '</span>' + (live && k.m ? '<span class="kdm">' + esc(k.m) + '（' + fmt(k.t).split(' ')[0] + '）</span>' : ''); }
+function kdHtml(k, at, me){ var s = kdS(k, at), live = k && k.s && !(at && k.t < at), lab = s === '済' ? '対応済み' : s === '中' ? '対応中' : (me ? 'これから対応します' : '未対応'); return '<span class="kd kd' + (s === '済' ? 2 : s === '中' ? 1 : 0) + '">' + esc(KL) + '：' + lab + '</span>' + (live && k.m ? '<span class="kdm">' + esc(k.m) + '（' + fmt(k.t).split(' ')[0] + '）</span>' : ''); }
 function setStat(t, ng){ stat.textContent = t; stat.className = 'stat' + (ng ? ' ng' : ''); }
 function isLater(q){ return S.A[q.id] === '保留'; }
 function isMtg(q){ return S.A[q.id] === 'MTG'; }
@@ -184,7 +185,7 @@ function needImgs(secId){
     .catch(function(){ asked[secId] = 0; });
 }
 function build(b){
-  B = b; FOLD = null; Q = b.questions || []; QI = {}; Q.forEach(function(q, i){ QI[q.id] = i; });
+  B = b; if (b.kdLabel) KL = b.kdLabel; FOLD = null; Q = b.questions || []; QI = {}; Q.forEach(function(q, i){ QI[q.id] = i; });
   document.title = b.title || document.title;
   $('ttl').textContent = b.title || ''; $('lead').innerHTML = b.lead || ''; $('foot').textContent = b.foot || '';
   $('who').textContent = b.user ? b.user + ' さん' : ''; $('who').style.display = b.user ? '' : 'none';
@@ -296,11 +297,11 @@ function load(first){
 function askDays(s){ if (!s) return null; var p = s.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), n = new Date(); return Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - d) / 86400000); }
 function askLab(s){ var n = askDays(s); if (n == null) return ''; var p = s.split('-'); return '依頼 ' + (+p[1]) + '/' + (+p[2]) + '（' + (n <= 0 ? 'きょう' : n + '日前') + '）'; }
 function dash(d){
-  var from = (location.search.match(/[?&]from=([^&]+)/) || [])[1] || '', me = null;
+  var from = (location.search.match(/[?&]from=([^&]+)/) || [])[1] || '', me = null; if (d.kl) KL = d.kl;
   d.boards.forEach(function(b){ if (b.k === decodeURIComponent(from)) me = b; });
   $('nav').innerHTML = me ? '<a class="navb" href="?k=' + encodeURIComponent(me.k) + '">◀ ' + esc(me.user) + 'さんの窓口へ戻る</a>' : '';
   document.title = d.title; $('ttl').textContent = d.title; $('who').style.display = 'none'; $('bar').style.display = 'none'; $('logbox').style.display = 'none';
-  $('lead').textContent = '依頼日の古いものから並べています。20秒ごとに新しくなります。名前の行を押すと、項目ごとの答えと、神田の対応が開きます。'; $('foot').textContent = '';
+  $('lead').textContent = '依頼日の古いものから並べています。20秒ごとに新しくなります。名前の行を押すと、項目ごとの答えと、' + KL + 'が開きます。'; $('foot').textContent = '';
   var T = 0, Dn = 0, G = 0, L = 0, last = 0, open = {};
   Array.prototype.forEach.call(document.querySelectorAll('details.db'), function(x){ open[x.id] = x.open; });
   var h = '', W = [], N = [], K0 = 0, K1 = 0, rk = function(it){ return it.kind === 'done' ? 3 : it.kind === 'mtg' ? 1 : it.kind === 'later' ? 2 : 0; };
@@ -314,7 +315,7 @@ function dash(d){
   W.sort(function(x, y){ return ((y.it.urgent ? 1 : 0) - (x.it.urgent ? 1 : 0)) || (x.it.asked || '9').localeCompare(y.it.asked || '9'); });
   N.sort(function(x, y){ return ((x.s === '未' ? 0 : 1) - (y.s === '未' ? 0 : 1)) || ((x.it.at || 0) - (y.it.at || 0)); });
   if (N.length) {
-    h += '<details class="db" id="db_kd"' + (open.db_kd === false ? '' : ' open') + '><summary><span class="dn">答えをいただいて、神田の対応がまだのもの</span><span class="dc"><b>' + N.length + '</b> 件</span><span class="dbar"></span><span class="dtags">' + (K0 ? '<em class="k0">未対応 ' + K0 + '</em>' : '') + (K1 ? '<em class="k1">対応中 ' + K1 + '</em>' : '') + '</span><span class="dl">未対応 → 対応中・答えの古い順</span></summary><table class="dt">';
+    h += '<details class="db" id="db_kd"' + (open.db_kd === false ? '' : ' open') + '><summary><span class="dn">答えをいただいて、' + esc(KL) + 'がまだのもの</span><span class="dc"><b>' + N.length + '</b> 件</span><span class="dbar"></span><span class="dtags">' + (K0 ? '<em class="k0">未対応 ' + K0 + '</em>' : '') + (K1 ? '<em class="k1">対応中 ' + K1 + '</em>' : '') + '</span><span class="dl">未対応 → 対応中・答えの古い順</span></summary><table class="dt">';
     N.slice(0, 40).forEach(function(w){
       var lab = w.it.kind === 'mtg' ? 'MTGで相談' : (w.it.lab || '記入あり');
       h += '<tr class="k_' + w.it.kind + '"><td><b>' + esc(w.u) + ' さん</b>　' + esc(w.it.t) + (w.it.m ? '<div class="dm">' + esc(w.it.m) + '</div>' : '') + '</td><td><span class="chip">' + esc(lab) + '</span>' + (w.it.at ? '<div class="da">答え ' + fmt(w.it.at) + '</div>' : '') + '<div class="kdl">' + kdHtml(w.it.kd, w.it.at) + '</div></td></tr>';
@@ -333,7 +334,7 @@ function dash(d){
     T += b.total; Dn += b.done; G += b.mtg; L += b.later; if (b.last > last) last = b.last;
     var rest = b.total - b.done - b.mtg - b.later, pc = b.total ? Math.round(b.done * 100 / b.total) : 0, id = 'db_' + b.k;
     h += '<details class="db" id="' + id + '"' + (open[id] ? ' open' : '') + '><summary><span class="dn">' + esc(b.user) + ' さん</span><span class="dc"><b>' + b.done + '</b> / ' + b.total + '</span><span class="dbar"><i style="width:' + pc + '%"></i></span>'
-      + '<span class="dtags">' + (b.mtg ? '<em class="g">MTGで相談 ' + b.mtg + '</em>' : '') + (b.later ? '<em class="l">あとに回した ' + b.later + '</em>' : '') + (rest ? '<em>まだ ' + rest + '</em>' : '<em class="ok">全部済み</em>') + (b.k0 ? '<em class="k0">神田 未対応 ' + b.k0 + '</em>' : '') + (b.k1 ? '<em class="k1">神田 対応中 ' + b.k1 + '</em>' : '') + '</span><span class="dl">' + (b.old ? 'いちばん古い' + askLab(b.old) + '　' : '') + (b.last ? '最後の更新 ' + fmt(b.last) : 'まだ動きなし') + '</span></summary>';
+      + '<span class="dtags">' + (b.mtg ? '<em class="g">MTGで相談 ' + b.mtg + '</em>' : '') + (b.later ? '<em class="l">あとに回した ' + b.later + '</em>' : '') + (rest ? '<em>まだ ' + rest + '</em>' : '<em class="ok">全部済み</em>') + (b.k0 ? '<em class="k0">' + esc(KL) + ' 未対応 ' + b.k0 + '</em>' : '') + (b.k1 ? '<em class="k1">' + esc(KL) + ' 対応中 ' + b.k1 + '</em>' : '') + '</span><span class="dl">' + (b.old ? 'いちばん古い' + askLab(b.old) + '　' : '') + (b.last ? '最後の更新 ' + fmt(b.last) : 'まだ動きなし') + '</span></summary>';
     h += '<p class="cap"><a class="open" href="?k=' + encodeURIComponent(b.k) + '" target="_blank" rel="noopener">▶ ' + esc(b.user) + 'さんのボードを開く</a>（開いて押すと、本人の答えとして保存されます）</p><table class="dt">';
     b.items.forEach(function(it){
       var lab = it.kind === 'done' ? (it.lab || '記入あり') : it.kind === 'mtg' ? 'MTGで相談' : it.kind === 'later' ? 'あとに回した' : '—';
@@ -342,7 +343,7 @@ function dash(d){
     h += '</table></details>';
   });
   form.innerHTML = h;
-  $('now').className = 'now'; $('now').textContent = '全体：' + T + ' 件のうち 済み ' + Dn + ' 件' + (G ? '・MTGで相談 ' + G + ' 件' : '') + (L ? '・あとに回した ' + L + ' 件' : '') + ((K0 || K1) ? '／神田の対応：未対応 ' + K0 + ' 件・対応中 ' + K1 + ' 件' : '') + (last ? '（最後の更新 ' + fmt(last) + '）' : '');
+  $('now').className = 'now'; $('now').textContent = '全体：' + T + ' 件のうち 済み ' + Dn + ' 件' + (G ? '・MTGで相談 ' + G + ' 件' : '') + (L ? '・あとに回した ' + L + ' 件' : '') + ((K0 || K1) ? '／' + KL + '：未対応 ' + K0 + ' 件・対応中 ' + K1 + ' 件' : '') + (last ? '（最後の更新 ' + fmt(last) + '）' : '');
 }
 function nextIn(q){
   var cards = $(q).parentNode ? Array.prototype.slice.call($('it_' + Q[QI[q]].sec).children) : [], i = cards.indexOf($(q));
