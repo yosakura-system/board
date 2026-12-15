@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>LINEへ送る（お試し）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f2ee;color:#2b2b2b;font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:520px;margin:0 auto;padding:18px 16px 60px}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px}
+p{margin:0 0 8px}.s{font-size:14px;color:#666}
+.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sl{position:relative;aspect-ratio:1;border:2px dashed #bba;border-radius:10px;background:#fff center/cover no-repeat;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:#766;overflow:hidden}
+.sl.on{border-style:solid;border-color:#2f7d4f}.sl.on span{display:none}
+.sl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:40px}
+label.c{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #ddd;border-radius:10px;padding:11px 12px;margin-bottom:8px}
+label.c input{width:22px;height:22px;flex:none}
+button{display:block;width:100%;padding:15px;border:0;border-radius:12px;font-size:17px;font-weight:700;margin-bottom:10px;background:#06a94d;color:#fff}
+button.b{background:#fff;color:#06803c;border:2px solid #06a94d}button:disabled{opacity:.4}
+#st{background:#fff;border-left:4px solid #999;padding:10px 12px;border-radius:6px;font-size:15px}
+</style></head><body><main>
+<h1>LINEへ送る（お試し）</h1>
+<p class="s">この画面に入れたものは、どこにも保存されません。</p>
+<h2>1. 写真を入れる（1枚でもできます）</h2>
+<div class="ph" id="ph"></div>
+<h2>2. チェックを付ける</h2>
+<div id="ck"></div>
+<h2>3. 送る</h2>
+<button id="one" disabled>① 1枚の画像にまとめて送る</button>
+<button id="many" class="b" disabled>② 写真のまま送る</button>
+<div id="st">写真を1枚入れてください。</div>
+</main><script>
+(function(){
+var CK=['入口まわりの清掃','客席とテーブル','トイレ','看板と照明'],P=[null,null,null],R=null,seq=0;
+var $=function(i){return document.getElementById(i)},st=function(t){$('st').textContent=t};
+P.forEach(function(_,i){var d=document.createElement('div');d.className='sl';d.innerHTML='<span>写真'+(i+1)+'<br>押して選ぶ</span><input type="file" accept="image/*" aria-label="写真'+(i+1)+'">';
+ d.querySelector('input').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;st('写真を読み込んでいます…');
+  load(f).then(function(c){P[i]=c;d.style.backgroundImage='url('+c.toDataURL('image/jpeg',.6)+')';d.classList.add('on');build()},function(){st('この写真は読み込めませんでした。別の写真で試してください。')})});$('ph').appendChild(d)});
+CK.forEach(function(t,i){var l=document.createElement('label');l.className='c';l.innerHTML='<input type="checkbox" id="c'+i+'"> <span></span>';l.querySelector('span').textContent=t;l.querySelector('input').addEventListener('change',build);$('ck').appendChild(l)});
+function load(f){return new Promise(function(ok,ng){var u=URL.createObjectURL(f),m=new Image();m.onload=function(){var k=Math.min(1,1280/Math.max(m.naturalWidth,m.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*k);c.height=Math.round(m.naturalHeight*k);c.getContext('2d').drawImage(m,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};m.onerror=ng;m.src=u})}
+function now(){var d=new Date(),z=function(n){return('0'+n).slice(-2)};return (d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())}
+function lines(){return CK.map(function(t,i){return($('c'+i).checked?'✓ ':'－ ')+t})}
+function file(c,n){return new Promise(function(ok){c.toBlob(function(b){ok(new File([b],n,{type:'image/jpeg'}))},'image/jpeg',.85)})}
+function sheet(ps,tm){var W=1080,M=40,G=16,n=ps.length,w=n===1?W-2*M:(W-2*M-G*(n-1))/n,h=n===1?760:(n===2?560:440),c=document.createElement('canvas');c.width=W;c.height=150+h+40+CK.length*62+30;var x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#222';x.font='bold 46px sans-serif';x.fillText('開店チェック（お試し）',M,75);x.font='32px sans-serif';x.fillStyle='#666';x.fillText(tm,M,122);
+ ps.forEach(function(p,i){var X=M+i*(w+G),k=Math.max(w/p.width,h/p.height),sw=w/k,sh=h/k;x.drawImage(p,(p.width-sw)/2,(p.height-sh)/2,sw,sh,X,150,w,h)});
+ x.font='36px sans-serif';lines().forEach(function(t,i){x.fillStyle=t[0]==='✓'?'#1f7a46':'#b03030';x.fillText(t,M,150+h+70+i*62)});return c}
+function build(){var ps=P.filter(Boolean);if(!ps.length)return;var my=++seq;R=null;$('one').disabled=$('many').disabled=true;var tm=now();
+ Promise.all([file(sheet(ps,tm),'check.jpg')].concat(ps.map(function(p,i){return file(p,'photo'+(i+1)+'.jpg')}))).then(function(a){if(my!==seq)return;
+  R={one:[a[0]],many:a.slice(1),text:'開店チェック（お試し） '+tm+'\n'+lines().join('\n')};$('one').disabled=$('many').disabled=false;st('用意ができました。①か②を押してください。')})}
+function send(k){if(!R)return;var d={files:R[k]};if(k==='many')d.text=R.text;
+ if(!navigator.share||(navigator.canShare&&!navigator.canShare({files:d.files}))){st('このスマホのブラウザでは、画像を送る画面が開けませんでした。');return}
+ navigator.share(d).then(function(){st('送る画面を閉じました。LINEで届いているか見てください。')},function(e){st(e&&e.name==='AbortError'?'送らずに閉じました。':'送れませんでした（'+(e&&e.name)+'）。')})}
+$('one').onclick=function(){send('one')};$('many').onclick=function(){send('many')};
+})();
+</script></body></html>
