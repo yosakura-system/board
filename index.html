@@ -98,6 +98,10 @@ details.sec>.pic{margin:0 0 12px}
 a.open{color:var(--red);font-weight:700;text-decoration:none}
 textarea.ans{min-height:84px}
 .row{display:flex;justify-content:flex-end;margin-top:8px}
+.ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.phbtn{font-weight:700;color:#fff;background:var(--red);border-radius:10px;padding:12px 20px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
+.phbtn input{position:absolute;width:1px;height:1px;opacity:0}
+.pcount{font-size:14px;color:var(--sub)}
 .savebtn{font:inherit;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:10px;padding:10px 20px;min-height:44px;cursor:pointer}
 .foot2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;min-height:36px}
 .foot2 .saved{margin:0}
@@ -158,7 +162,7 @@ tr.k_done .chip{background:#e1f1e7;color:var(--ok);font-weight:700}tr.k_mtg .chi
 <script>
 var API = 'https://script.google.com/macros/s/AKfycbzODhZcNZLI52k-ezXR90J7GOZmXhvnMKCROEWTGpoWExPOeBS43skdCnapJFqLECtC-Q/exec';
 var K = (location.search.match(/[?&]k=([^&]+)/) || [])[1] || '';
-var B = null, Q = [], QI = {}, S = {A:{}, M:{}, T:{}, K:{}, log:[]}, IMG = {}, asked = {};
+var B = null, Q = [], QI = {}, S = {A:{}, M:{}, T:{}, K:{}, P:{}, log:[]}, IMG = {}, asked = {};
 var OPENKEY = 'board_open_' + K;
 var FOLD = null, resort = false;
 function folded(q){ return !!(FOLD && FOLD[q.id] && isDone(q)); }
@@ -173,7 +177,7 @@ function kdHtml(k, at, me){ var s = kdS(k, at), live = k && k.s && !(at && k.t <
 function setStat(t, ng){ stat.textContent = t; stat.className = 'stat' + (ng ? ' ng' : ''); }
 function isLater(q){ return S.A[q.id] === '保留'; }
 function isMtg(q){ return S.A[q.id] === 'MTG'; }
-function isDone(q){ if (isLater(q) || isMtg(q)) return false; return q.type === 'text' ? !!(S.M[q.id] || '').trim() : !!S.A[q.id]; }
+function isDone(q){ if (isLater(q) || isMtg(q)) return false; return q.type === 'photo' ? (S.P[q.id] || 0) > 0 : q.type === 'text' ? !!(S.M[q.id] || '').trim() : !!S.A[q.id]; }
 function word(q, v){ if (v === 'MTG') return 'MTGで相談したい'; if (v === '保留') return 'あとに回した'; if (!v) return '取り消した'; var o = (q.o || []).filter(function(o){ return o[0] === v; })[0]; return v + '（' + (o ? o[1] : '') + '）'; }
 function getOpen(){ try { return JSON.parse(localStorage.getItem(OPENKEY) || 'null'); } catch (e) { return null; } }
 function setOpen(){ var o = {}; Array.prototype.forEach.call(document.querySelectorAll('details.sec'), function(d){ o[d.id] = d.open; }); try { localStorage.setItem(OPENKEY, JSON.stringify(o)); } catch (e) {} }
@@ -212,6 +216,8 @@ function build(b){
     h += (q.html || '');
     if (q.type === 'text') {
       h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div><div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
+    } else if (q.type === 'photo') {      /* 写真を送る設問＝端末で小さくしてから送る。届いた枚数だけ表示する */
+      h += '<div class="ph"><label class="phbtn">写真をえらぶ<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
     } else {
       h += '<div class="opts two">';
       q.o.forEach(function(o){ h += '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + o[0] + '"><span class="k">' + o[0] + '</span><span class="t">' + esc(o[1]) + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '') + '</span></button>'; });
@@ -232,8 +238,9 @@ function paint(){
     var ak = card.querySelector('.ask'), ad = done ? null : askDays(q.asked);      /* 依頼日＝まだのものにだけ出す。7日以上は赤 */
     ak.innerHTML = (q.urgent && !done ? '<b class="urg">急ぎ</b>' : '') + (ad == null ? '' : esc(askLab(q.asked))); ak.className = 'ask' + (ad != null && ad >= 7 ? ' old' : '');
     card.querySelector('.kdl').innerHTML = (done || isMtg(q)) ? kdHtml(S.K[q.id], S.T[q.id], 1) : '';
-    card.querySelector('.fs').textContent = folded(q) ? (q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
+    card.querySelector('.fs').textContent = folded(q) ? (q.type === 'photo' ? '写真 ' + (S.P[q.id] || 0) + '枚' : q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
     Array.prototype.forEach.call(card.querySelectorAll('.opt'), function(b){ var on = b.getAttribute('data-v') === v; b.className = b.className.replace(/ on$/, '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if (q.type === 'photo') { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : 'まだ届いていません') + (pw ? '（送信中 ' + pw + '枚）' : ''); }
     var ta = card.querySelector('textarea');
     if (document.activeElement !== ta && ta.value !== (S.M[q.id] || '')) { ta.value = S.M[q.id] || ''; var dm = card.querySelector('details.memo'); if (dm && ta.value) dm.open = true; }
     $('sv_' + q.id).textContent = (done && S.T[q.id]) ? '保存済み　' + fmt(S.T[q.id]) : (isMtg(q) ? 'MTGで相談　' + fmt(S.T[q.id]) : '');
@@ -267,12 +274,12 @@ function paint(){
   var ol = $('log'); ol.innerHTML = '';
   (S.log || []).slice().reverse().forEach(function(e){
     var q = Q[QI[e.q]]; if (!q) return; var li = document.createElement('li');
-    li.textContent = fmt(e.t) + '　' + q.t.slice(0, 18) + (q.t.length > 18 ? '…' : '') + '：' + (e.k === 'm' ? (e.v || '書いた文を消した') : word(q, e.v));
+    li.textContent = fmt(e.t) + '　' + q.t.slice(0, 18) + (q.t.length > 18 ? '…' : '') + '：' + (e.k === 'm' ? (e.v || '書いた文を消した') : e.k === 'p' ? '写真を送信' : word(q, e.v));
     ol.appendChild(li);
   });
   $('logbox').style.display = (S.log && S.log.length) ? '' : 'none';
 }
-function take(x){ if (!x) return; S = {A: x.A || {}, M: x.M || {}, T: x.T || {}, K: x.K || {}, log: x.log || []}; if (B && !FOLD) { FOLD = {}; Q.forEach(function(q){ if (isDone(q)) FOLD[q.id] = 1; }); resort = true; } paint(); }
+function take(x){ if (!x) return; S = {A: x.A || {}, M: x.M || {}, T: x.T || {}, K: x.K || {}, P: x.P || {}, log: x.log || []}; if (B && !FOLD) { FOLD = {}; Q.forEach(function(q){ if (isDone(q)) FOLD[q.id] = 1; }); resort = true; } paint(); }
 var busy = 0, ready = false;
 function send(q, k, v){
   if (k === 'a') S.A[q] = v; else S.M[q] = v; paint();
@@ -281,6 +288,39 @@ function send(q, k, v){
     .then(function(r){ return r.json(); })
     .then(function(x){ busy--; if (!x.ok) throw new Error(x.error || 'ng'); if (!busy) take(x.state); setStat('保存しました'); })
     .catch(function(){ busy--; setStat('保存できませんでした。もう一度お願いします', true); });
+}
+var PW = {};
+/* 写真＝長い辺 1600 に縮めて JPEG にしてから、1枚ずつ送る */
+function shrink(file, cb){
+  var u = URL.createObjectURL(file), im = new Image();
+  im.onload = function(){
+    var data = null;
+    try {
+      var r = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/jpeg', 0.8); if (data.indexOf('data:image/jpeg;base64,') !== 0) data = null;
+    } catch (e) { data = null; }
+    URL.revokeObjectURL(u); cb(data);
+  };
+  im.onerror = function(){ URL.revokeObjectURL(u); cb(null); };
+  im.src = u;
+}
+function sendPhotos(q, files){
+  var list = Array.prototype.slice.call(files, 0, 6), bad = 0, over = Math.max(0, files.length - 6);
+  if (!list.length) return;
+  PW[q] = (PW[q] || 0) + list.length; busy++; setStat('写真を送っています…'); paint();
+  (function next(){
+    var f = list.shift();
+    if (!f) { busy--; setStat(bad ? '送れなかった写真が ' + bad + '枚あります。もう一度お願いします' : over ? '6枚まで保存しました。残りの ' + over + '枚は、もう一度えらんでください' : '写真を保存しました', !!(bad || over)); load(false); return; }
+    shrink(f, function(data){
+      if (!data) { bad++; PW[q]--; paint(); next(); return; }
+      fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({k: K, q: q, kind: 'p', value: data})})
+        .then(function(r){ return r.json(); })
+        .then(function(x){ PW[q]--; if (!x.ok) bad++; else if (x.state) { S.P = x.state.P || {}; S.T = x.state.T || {}; } paint(); next(); })
+        .catch(function(){ PW[q]--; bad++; paint(); next(); });
+    });
+  })();
 }
 function load(first){
   if (busy) return;
@@ -374,6 +414,7 @@ form.addEventListener('click', function(e){
   if (nx) setTimeout(function(){ nx.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
 });
 form.addEventListener('change', function(e){
+  var pq = e.target.getAttribute && e.target.getAttribute('data-p'); if (pq) { if (S.A[pq] === '保留') send(pq, 'a', ''); sendPhotos(pq, e.target.files || []); e.target.value = ''; return; }
   var q = e.target.getAttribute && e.target.getAttribute('data-m'); if (!q) return;
   var v = e.target.value.replace(/\s+$/, ''); if (v !== (S.M[q] || '')) send(q, 'm', v);
 });
