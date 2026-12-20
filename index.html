@@ -105,6 +105,8 @@ textarea.ans{min-height:84px}
 .phbtn{font-weight:700;color:#fff;background:var(--red);border-radius:10px;padding:12px 20px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
 .phbtn input{position:absolute;width:1px;height:1px;opacity:0}
 .pcount{font-size:14px;color:var(--sub)}
+.phbtn.sub{background:#fff;color:var(--red);border:1.5px solid var(--red);padding:9px 16px}
+.free{margin-top:12px}.freel{font-size:14px;color:var(--sub);margin-bottom:4px}
 .savebtn{font:inherit;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:10px;padding:10px 20px;min-height:44px;cursor:pointer}
 .foot2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;min-height:36px}
 .foot2 .saved{margin:0}
@@ -180,7 +182,8 @@ function kdHtml(k, at, me){ var s = kdS(k, at), live = k && k.s && !(at && k.t <
 function setStat(t, ng){ stat.textContent = t; stat.className = 'stat' + (ng ? ' ng' : ''); }
 function isLater(q){ return S.A[q.id] === '保留'; }
 function isMtg(q){ return S.A[q.id] === 'MTG'; }
-function isDone(q){ if (isLater(q) || isMtg(q)) return false; return q.type === 'photo' ? (S.P[q.id] || 0) > 0 : q.type === 'text' ? !!(S.M[q.id] || '').trim() : !!S.A[q.id]; }
+function isDone(q){ if (isLater(q) || isMtg(q)) return false; if (B && B.attach) return !!S.A[q.id] || !!(S.M[q.id] || '').trim() || (S.P[q.id] || 0) > 0;      /* 写真・文を付けられるボード＝押す・書く・写真のどれかで答えたことにする */
+  return q.type === 'photo' ? (S.P[q.id] || 0) > 0 : q.type === 'text' ? !!(S.M[q.id] || '').trim() : !!S.A[q.id]; }
 function word(q, v){ if (v === 'MTG') return 'MTGで相談したい'; if (v === '保留') return 'あとに回した'; if (!v) return '取り消した'; var o = (q.o || []).filter(function(o){ return o[0] === v; })[0]; return v + '（' + (o ? o[1] : '') + '）'; }
 function getOpen(){ try { return JSON.parse(localStorage.getItem(OPENKEY) || 'null'); } catch (e) { return null; } }
 function setOpen(){ var o = {}; Array.prototype.forEach.call(document.querySelectorAll('details.sec'), function(d){ o[d.id] = d.open; }); try { localStorage.setItem(OPENKEY, JSON.stringify(o)); } catch (e) {} }
@@ -219,14 +222,15 @@ function build(b){
     if (q.img) h += (q.link ? '<a href="' + esc(q.link) + '" target="_blank" rel="noopener">' : '') + '<img class="pic' + (q.thumb ? ' th' : '') + '" alt="" data-img="' + q.img + '">' + (q.link ? '</a>' : '');
     if (q.link) h += '<p class="cap"><a class="open" href="' + esc(q.link) + '" target="_blank" rel="noopener">▶ ' + esc(q.linkLabel || 'マニュアルを開く') + '</a></p>';
     h += (q.html || '');
+    var att = B.attach ? '<div class="ph att"><label class="phbtn sub">写真を付ける<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div>' : '';      /* 答えに写真を付ける（attach のボードだけ） */
     if (q.type === 'text') {
-      h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div><div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
+      h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div>' + att + '<div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
     } else if (q.type === 'photo') {      /* 写真を送る設問＝端末で小さくしてから送る。届いた枚数だけ表示する */
       h += '<div class="ph"><label class="phbtn">写真をえらぶ<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
     } else {
       h += '<div class="opts two">';
       q.o.forEach(function(o){ h += '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + o[0] + '"><span class="k">' + o[0] + '</span><span class="t">' + esc(o[1]) + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '') + '</span></button>'; });
-      h += '<button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
+      h += '<button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>' + (B.attach ? '<div class="free"><div class="freel">自由に書く（選ばずに、文だけで答えても大丈夫です）</div><textarea data-m="' + q.id + '" placeholder="補足・別の答え・指示など"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div></div>' + att : '<details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>');
     }
     h += '<div class="foot2"><span class="saved" id="sv_' + q.id + '"></span><span class="btns"><button type="button" class="undo" data-undo="' + q.id + '">取り消す</button><button type="button" class="later" data-later="' + q.id + '"></button></span></div>';
     c.innerHTML = h; $('it_' + q.sec).appendChild(c);
@@ -243,9 +247,9 @@ function paint(){
     var ak = card.querySelector('.ask'), ad = done ? null : askDays(q.asked);      /* 依頼日＝まだのものにだけ出す。7日以上は赤 */
     ak.innerHTML = (q.urgent && !done ? '<b class="urg">急ぎ</b>' : '') + (ad == null ? '' : esc(askLab(q.asked))); ak.className = 'ask' + (ad != null && ad >= 7 ? ' old' : '');
     card.querySelector('.kdl').innerHTML = (done || isMtg(q)) ? kdHtml(S.K[q.id], S.T[q.id], 1) : '';
-    card.querySelector('.fs').textContent = folded(q) ? (q.type === 'photo' ? '写真 ' + (S.P[q.id] || 0) + '枚' : q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
+    card.querySelector('.fs').textContent = folded(q) ? (q.type === 'photo' ? '写真 ' + (S.P[q.id] || 0) + '枚' : B.attach ? ((v ? word(q, v) : (S.M[q.id] || '').trim() ? '記入あり' : '') + (S.P[q.id] ? '　写真 ' + S.P[q.id] + '枚' : '')) : q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
     Array.prototype.forEach.call(card.querySelectorAll('.opt'), function(b){ var on = b.getAttribute('data-v') === v; b.className = b.className.replace(/ on$/, '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    if (q.type === 'photo') { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : 'まだ届いていません') + (pw ? '（送信中 ' + pw + '枚）' : ''); }
+    if (q.type === 'photo' || B.attach) { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : q.type === 'photo' ? 'まだ届いていません' : '') + (pw ? '（送信中 ' + pw + '枚）' : ''); }
     var ta = card.querySelector('textarea');
     if (document.activeElement !== ta && ta.value !== (S.M[q.id] || '')) { ta.value = S.M[q.id] || ''; var dm = card.querySelector('details.memo'); if (dm && ta.value) dm.open = true; }
     $('sv_' + q.id).textContent = (done && S.T[q.id]) ? '保存済み　' + fmt(S.T[q.id]) : (isMtg(q) ? 'MTGで相談　' + fmt(S.T[q.id]) : '');
@@ -425,7 +429,7 @@ form.addEventListener('click', function(e){
   var nx = nextIn(q);
   send(q, 'a', v);
   var o = (qq.o || []).filter(function(o){ return o[0] === v; })[0];
-  if (o && o[3]) { var d = $(q).querySelector('details.memo'); d.open = true; d.querySelector('textarea').focus(); return; }
+  if (o && o[3]) { var d = $(q).querySelector('details.memo'); if (d) d.open = true; $(q).querySelector('textarea').focus(); return; }
   if (nx) setTimeout(function(){ nx.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
 });
 form.addEventListener('change', function(e){
