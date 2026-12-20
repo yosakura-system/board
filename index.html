@@ -17,6 +17,18 @@ h1{font-family:"Hiragino Mincho ProN","Yu Mincho","游明朝",serif;font-size:22
 .lead b{color:var(--ink)}
 .now{margin-top:10px;background:var(--rule);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700}
 .now.all{background:#e1f1e7;color:var(--ok)}
+.now.gr{background:none;padding:0;font-weight:400}
+.gtop{display:flex;align-items:center;gap:14px}
+.gtop svg{flex:none;width:92px;height:92px}
+.gnum{font-size:15px;color:var(--sub)}.gnum b{font-size:30px;color:var(--ink);line-height:1.1}
+.gleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--sub);margin-top:4px}
+.gleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.gsec{margin-top:10px;display:grid;gap:6px}
+.gsec a{display:grid;grid-template-columns:minmax(0,1fr) 34% 44px;align-items:center;gap:8px;color:inherit;text-decoration:none;font-size:13px;min-height:28px}
+.gsec .gt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsec .gb{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.gsec .gb i{display:block;height:100%;background:var(--ok)}
+.gsec .gn{text-align:right;font-weight:700;white-space:nowrap}.gsec a.all .gn{color:var(--ok)}
+.how{font-size:13px}.how summary{cursor:pointer;display:inline-block;color:var(--sub);padding:2px 0}.how[open] summary{margin-bottom:4px}
 .saved{font-size:12px;color:var(--ok);margin:8px 0 0;min-height:18px}
 .log{margin:0 auto 14px;font-size:13px;color:var(--sub)}
 .log summary{cursor:pointer;padding:6px 2px}
@@ -154,7 +166,7 @@ tr.k_done .chip{background:#e1f1e7;color:var(--ok);font-weight:700}tr.k_mtg .chi
 <body>
 <header><div class="wrap">
   <div class="top"><h1 id="ttl"></h1><span class="who" id="who" style="display:none"></span></div>
-  <p class="lead" id="lead"></p>
+  <div class="lead" id="lead"></div>
   <div id="nav"></div>
   <div class="now" id="now">読み込み中…</div>
 </div></header>
@@ -202,7 +214,7 @@ function needImgs(secId){
 function build(b){
   B = b; if (b.kdLabel) KL = b.kdLabel; FOLD = null; Q = b.questions || []; QI = {}; Q.forEach(function(q, i){ QI[q.id] = i; });
   document.title = b.title || document.title;
-  $('ttl').textContent = b.title || ''; $('lead').innerHTML = b.lead || ''; $('foot').textContent = b.foot || '';
+  $('ttl').textContent = b.title || ''; $('lead').innerHTML = b.lead ? '<details class="how"><summary>使い方 ▾</summary>' + b.lead + '</details>' : ''; $('foot').textContent = b.foot || '';
   $('who').textContent = b.user ? b.user + ' さん' : ''; $('who').style.display = b.user ? '' : 'none';
   $('nav').innerHTML = b.dash ? '<a class="navb" href="?k=' + encodeURIComponent(b.dash) + '&from=' + encodeURIComponent(K) + '">' + (b.dashLabel || '全員の進みを見る') + ' ▶</a>' : '';
   form.innerHTML = '';
@@ -278,8 +290,17 @@ function paint(){
   $('cnt').textContent = n; $('tot').textContent = Q.length;
   $('pg').style.width = (Q.length ? Math.round(n * 100 / Q.length) : 0) + '%';
   var now = $('now'), all = Q.length && n === Q.length;
-  now.className = 'now' + (all ? ' all' : '');
-  now.textContent = all ? 'すべていただきました。ありがとうございます！（最後の更新 ' + fmt(last) + '）' : 'いまの状況：全部で ' + Q.length + ' 件・済み ' + n + ' 件' + (g ? '・MTGで相談 ' + g + ' 件' : '') + (m ? '・あとに回した ' + m + ' 件' : '') + (last ? '（最後の更新 ' + fmt(last) + '）' : '');
+  now.className = 'now gr';
+  {
+    /* ★2026-12-21 神田さん「文字は最小限で・グラフで進み具合を」＝輪のグラフ（済み・MTG・あとで・まだ）＋まとまりごとの棒 */
+    var tot = Q.length, rest = Math.max(0, tot - n - g - m), C = 2 * Math.PI * 36, off = 0, pct = tot ? Math.round(n * 100 / tot) : 0;
+    var arc = function(v, col){ if (!v || !tot) return ''; var l = C * v / tot, h2 = '<circle cx="46" cy="46" r="36" fill="none" stroke="' + col + '" stroke-width="12" stroke-dasharray="' + l.toFixed(2) + ' ' + (C - l).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 46 46)"/>'; off += l; return h2; };
+    var leg = function(v, col, lab){ return v ? '<span><i style="background:' + col + '"></i>' + lab + ' ' + v + '</span>' : ''; };
+    var gh = '<div class="gtop"><svg viewBox="0 0 92 92" role="img" aria-label="済み ' + pct + '%"><circle cx="46" cy="46" r="36" fill="none" stroke="#ded9d1" stroke-width="12"/>' + arc(n, '#1e6b39') + arc(g, '#e0a100') + arc(m, '#8a8c95') + '<text x="46" y="52" text-anchor="middle" font-size="19" font-weight="700" fill="#26272e">' + pct + '%</text></svg>';
+    gh += '<div><div class="gnum"><b>' + n + '</b> / ' + tot + ' 済み</div><div class="gleg">' + leg(rest, '#ded9d1', 'まだ') + leg(g, '#e0a100', 'MTG') + leg(m, '#8a8c95', 'あとで') + (all ? '<span style="color:#1e6b39;font-weight:700">✓ すべて完了</span>' : '') + '</div></div></div><div class="gsec">';
+    (B.sections || []).forEach(function(s2){ var p2 = per[s2.id]; if (!p2 || !p2[1]) return; gh += '<a href="#sec_' + esc(s2.id) + '" data-go="sec_' + esc(s2.id) + '"' + (p2[0] === p2[1] ? ' class="all"' : '') + '><span class="gt">' + esc(s2.title) + '</span><span class="gb"><i style="width:' + Math.round(p2[0] * 100 / p2[1]) + '%"></i></span><span class="gn">' + p2[0] + '/' + p2[1] + '</span></a>'; });
+    now.innerHTML = gh + '</div>';
+  }
   /* どれから始めるか＝まだの中で、依頼日がいちばん古いもの（あとに回したものは除く）への近道 */
   var od = $('oldest'), o1 = null;
   if (!od) { od = document.createElement('p'); od.id = 'oldest'; od.className = 'oldest'; form.parentNode.insertBefore(od, form); }
