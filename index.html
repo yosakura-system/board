@@ -164,7 +164,7 @@ var API = 'https://script.google.com/macros/s/AKfycbzODhZcNZLI52k-ezXR90J7GOZmXh
 var K = (location.search.match(/[?&]k=([^&]+)/) || [])[1] || '';
 var B = null, Q = [], QI = {}, S = {A:{}, M:{}, T:{}, K:{}, P:{}, log:[]}, IMG = {}, asked = {};
 var OPENKEY = 'board_open_' + K;
-var FOLD = null, resort = false;
+var FOLD = null, resort = false, SIG = '';      /* SIG＝動く設問（dyn）のボードで、設問が変わったかを見る印 */
 function folded(q){ return !!(FOLD && FOLD[q.id] && isDone(q)); }
 function esc(x){ return String(x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function fmt(t){ if (!t) return ''; var d = new Date(t), p = function(n){ return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + p(d.getMinutes()); }
@@ -198,7 +198,7 @@ function build(b){
   var open = getOpen(), secs = (b.sections || []).concat([{id: 'later', title: 'あとに回したもの', note: '「いまやる」を押すと、元の場所に戻ります。'}]);
   secs.forEach(function(s, i){
     var d = document.createElement('details'); d.className = 'sec'; d.id = 'sec_' + s.id;
-    d.open = open ? !!open[d.id] : i === 0;
+    d.open = b.dyn ? !(open && open[d.id] === false) : (open ? !!open[d.id] : i === 0);      /* dyn のボードは、畳んだもの以外は開いておく（新しく出たまとまりが閉じたままにならない） */
     var h = '<summary><span class="st">' + esc(s.title) + '</span><span class="sp" id="sp_' + s.id + '"></span></summary>';
     if (s.note) h += '<p class="note">' + esc(s.note) + '</p>';
     (s.imgs || []).forEach(function(k){ h += '<img class="pic" alt="" data-img="' + k + '">'; });
@@ -324,11 +324,14 @@ function sendPhotos(q, files){
 }
 function load(first){
   if (busy) return;
-  fetch(API + '?k=' + encodeURIComponent(K) + (first ? '&board=1' : '') + '&_=' + Date.now()).then(function(r){ return r.json(); })
+  fetch(API + '?k=' + encodeURIComponent(K) + ((first || (B && B.dyn)) ? '&board=1' : '') + '&_=' + Date.now()).then(function(r){ return r.json(); })
     .then(function(x){
       if (!x.ok) throw new Error(x.error || 'ng');
       if (x.dash) { dash(x.dash); ready = true; if (first) setStat(''); return; }
-      if (x.board) { build(x.board); ready = true; }
+      if (x.board) {      /* dyn のボードは、開いたままでも設問が足される＝変わったときだけ組み立て直す（書いている途中は待つ） */
+        var sig = JSON.stringify((x.board.questions || []).map(function(q){ return [q.id, q.t, q.why || '', q.img || '', q.o || '']; })), ae = document.activeElement;
+        if (first || (sig !== SIG && !(ae && ae.tagName === 'TEXTAREA'))) { SIG = sig; if (!first) asked = {}; build(x.board); ready = true; }
+      }
       if (!busy && ready) take(x.state);
       if (first) setStat('');
     })
