@@ -44,6 +44,9 @@ main{padding:14px 12px 0}
 .why{font-size:13px;color:var(--sub);margin:0 0 10px}
 .pic{width:100%;border-radius:8px;border:1px solid var(--line);display:block;margin-bottom:6px}
 .cap{font-size:12px;color:var(--sub);margin:0 0 10px}
+.msg{background:#fff;border:1px solid #d9d4c8;border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.msg pre{margin:0 0 8px;font:inherit;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.cpy{border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:9px 16px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .bx{border-radius:10px;padding:10px 12px;background:var(--rule);font-weight:700;font-size:15px;line-height:1.5}
 .bx.m{background:var(--menu)}
@@ -210,7 +213,9 @@ function build(b){
   Q.forEach(function(q){
     var c = document.createElement('section'); c.className = 'card'; c.id = q.id;
     var h = '<div class="qh"><div class="no"></div><div class="qc"><div class="qt">' + esc(q.t) + '</div><div class="ask"></div><div class="fs"></div><div class="kdl"></div></div></div>';
-    if (q.why) h += '<p class="why">' + esc(q.why) + '</p>';
+    var wp = (q.why || '').split('\n【送る文面】\n');      /* why の中の「【送る文面】」から後ろは、そのまま送れる文面＝改行つきで出し、コピーのボタンを付ける */
+    if (wp[0]) h += '<p class="why">' + esc(wp[0]) + '</p>';
+    if (wp[1]) h += '<div class="msg"><pre>' + esc(wp[1]) + '</pre><button type="button" class="cpy">文面をコピー</button></div>';
     if (q.img) h += (q.link ? '<a href="' + esc(q.link) + '" target="_blank" rel="noopener">' : '') + '<img class="pic' + (q.thumb ? ' th' : '') + '" alt="" data-img="' + q.img + '">' + (q.link ? '</a>' : '');
     if (q.link) h += '<p class="cap"><a class="open" href="' + esc(q.link) + '" target="_blank" rel="noopener">▶ ' + esc(q.linkLabel || 'マニュアルを開く') + '</a></p>';
     h += (q.html || '');
@@ -401,6 +406,13 @@ document.addEventListener('click', function(e){
   setTimeout(function(){ c.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60);
 });
 form.addEventListener('click', function(e){
+  var cp = e.target.closest ? e.target.closest('.cpy') : null;
+  if (cp) {      /* 文面をコピー */
+    var tx = cp.parentNode.querySelector('pre').textContent, okc = function(){ cp.textContent = 'コピーしました'; setTimeout(function(){ cp.textContent = '文面をコピー'; }, 2500); };
+    var fb = function(){ var ta = document.createElement('textarea'); ta.value = tx; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); okc(); } catch (er) {} document.body.removeChild(ta); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tx).then(okc, fb); else fb();
+    return;
+  }
   var t = e.target, lt = t.closest ? t.closest('.later') : null, b = t.closest ? t.closest('.opt') : null;
   if (lt) { var id = lt.getAttribute('data-later'); send(id, 'a', S.A[id] === '保留' ? '' : '保留'); return; }
   var hd = t.closest ? t.closest('.qh') : null;
