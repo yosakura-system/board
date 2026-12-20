@@ -100,7 +100,8 @@ details.sec>.pic{margin:0 0 12px}
 .pic.th{max-width:300px;margin-left:auto;margin-right:auto}
 a.open{color:var(--red);font-weight:700;text-decoration:none}
 textarea.ans{min-height:84px}
-.row{display:flex;justify-content:flex-end;margin-top:8px}
+.row{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.mst{font-size:14px;font-weight:700;margin-right:auto}.mst.ok{color:#1a7f37}.mst.ng{color:var(--red)}
 .ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
 .phbtn{font-weight:700;color:#fff;background:var(--red);border-radius:10px;padding:12px 20px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
 .phbtn{position:relative;overflow:hidden}
@@ -228,13 +229,13 @@ function build(b){
     h += (q.html || '');
     var att = B.attach ? '<div class="ph att"><label class="phbtn sub">写真を付ける<input type="file" accept="image/*" data-p="' + q.id + '"></label><span class="pcount"></span></div><div class="pths"></div>' : '';      /* 答えに写真を付ける（attach のボードだけ） */
     if (q.type === 'text') {
-      h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div>' + att + '<div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
+      h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><span class="mst"></span><button type="button" class="savebtn">保存する</button></div>' + att + '<div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
     } else if (q.type === 'photo') {      /* 写真を送る設問＝端末で小さくしてから送る。届いた枚数だけ表示する */
       h += '<div class="ph"><label class="phbtn">写真をえらぶ<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div><div class="pths"></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
     } else {
       h += '<div class="opts two">';
       q.o.forEach(function(o){ h += '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + o[0] + '"><span class="k">' + o[0] + '</span><span class="t">' + esc(o[1]) + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '') + '</span></button>'; });
-      h += '<button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>' + (B.attach ? '<div class="free"><div class="freel">自由に書く（選ばずに、文だけで答えても大丈夫です）</div><textarea data-m="' + q.id + '" placeholder="補足・別の答え・指示など"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div></div>' + att : '<details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>');
+      h += '<button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>' + (B.attach ? '<div class="free"><div class="freel">自由に書く（選ばずに、文だけで答えても大丈夫です）</div><textarea data-m="' + q.id + '" placeholder="補足・別の答え・指示など"></textarea><div class="row"><span class="mst"></span><button type="button" class="savebtn">保存する</button></div></div>' + att : '<details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>');
     }
     h += '<div class="foot2"><span class="saved" id="sv_' + q.id + '"></span><span class="btns"><button type="button" class="undo" data-undo="' + q.id + '">取り消す</button><button type="button" class="later" data-later="' + q.id + '"></button></span></div>';
     c.innerHTML = h; $('it_' + q.sec).appendChild(c);
@@ -256,6 +257,7 @@ function paint(){
     if (q.type === 'photo' || B.attach) { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : q.type === 'photo' ? 'まだ届いていません' : '') + (pw ? '（送信中 ' + pw + '枚）' : '') + (PE[q.id] ? '　' + PE[q.id] : ''); if (pn) thumbs(q.id); }
     var ta = card.querySelector('textarea');
     if (document.activeElement !== ta && ta.value !== (S.M[q.id] || '')) { ta.value = S.M[q.id] || ''; var dm = card.querySelector('details.memo'); if (dm && ta.value) dm.open = true; }
+    mst(q.id);
     $('sv_' + q.id).textContent = (done && S.T[q.id]) ? '保存済み　' + fmt(S.T[q.id]) : (isMtg(q) ? 'MTGで相談　' + fmt(S.T[q.id]) : '');
     card.querySelector('.later').textContent = later ? '↑ いまやる（元に戻す）' : 'あとに回す';
     card.querySelector('.undo').style.display = (!later && (S.A[q.id] || (S.M[q.id] || '').trim())) ? '' : 'none';
@@ -294,14 +296,24 @@ function paint(){
 }
 function take(x){ if (!x) return; S = {A: x.A || {}, M: x.M || {}, T: x.T || {}, K: x.K || {}, P: x.P || {}, log: x.log || []}; if (B && !FOLD) { FOLD = {}; Q.forEach(function(q){ if (isDone(q)) FOLD[q.id] = 1; }); resort = true; } paint(); }
 var busy = 0, ready = false;
-function send(q, k, v){
+function send(q, k, v, cb){
   if (k === 'a') S.A[q] = v; else S.M[q] = v; paint();
   busy++; setStat('保存中…');
   fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({k: K, q: q, kind: k, value: v})})
     .then(function(r){ return r.json(); })
-    .then(function(x){ busy--; if (!x.ok) throw new Error(x.error || 'ng'); if (!busy) take(x.state); setStat('保存しました'); })
-    .catch(function(){ busy--; setStat('保存できませんでした。もう一度お願いします', true); });
+    .then(function(x){ busy--; if (!x.ok) throw new Error(x.error || 'ng'); if (!busy) take(x.state); setStat('保存しました'); if (cb) cb(true); })
+    .catch(function(){ busy--; setStat('保存できませんでした。もう一度お願いします', true); if (cb) cb(false); });
 }
+var MP = {}, MF = {};      /* MP＝いま送っている文（同じ文を二重に送らない） */
+function mst(q){      /* 書いた文が保存されたかを、保存ボタンの横に消えない字で出す */
+  var card = $(q), el = card && card.querySelector('.mst'), ta = card && card.querySelector('textarea'); if (!el || !ta) return;
+  var v = ta.value.replace(/\s+$/, ''), sv = S.M[q] || '';
+  if (MP[q] != null) { el.textContent = '送っています…'; el.className = 'mst'; }
+  else if (MF[q]) { el.textContent = '保存できませんでした。もう一度「保存する」を押してください'; el.className = 'mst ng'; }
+  else if (v === sv) { el.textContent = sv ? '✓ 保存済み（届いています）' + (S.T[q] ? '　' + fmt(S.T[q]) : '') : ''; el.className = 'mst ok'; }
+  else { el.textContent = 'まだ保存していません →「保存する」を押してください'; el.className = 'mst ng'; }
+}
+function saveMemo(q, ta){ var v = ta.value.replace(/\s+$/, ''); if ((v === (S.M[q] || '') && !MF[q]) || MP[q] === v) { mst(q); return; } MP[q] = v; mst(q); send(q, 'm', v, function(ok){ MP[q] = null; MF[q] = ok ? 0 : 1; mst(q); }); }
 var PT = {}, PTB = {}, PTI = {};      /* PT＝付けた写真（設問ごと・画面で見る用）／PTB＝いま取りに行っている印 */
 function thumbs(q){      /* 付けた写真を、足りない分だけ1枚ずつ取ってきて並べる。押すと大きくなる */
   var card = $(q), box = card && card.querySelector('.pths'); if (!box) return;
@@ -426,6 +438,7 @@ document.addEventListener('click', function(e){
   setTimeout(function(){ c.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60);
 });
 form.addEventListener('click', function(e){
+  if (e.target.className === 'savebtn') { var sc = e.target.closest('.card'), st = sc && sc.querySelector('textarea'); if (st) saveMemo(st.getAttribute('data-m'), st); return; }      /* 保存する＝押したら必ず送る（iPhone はボタンを押しても入力欄から外れないことがある） */
   if (e.target.className === 'pth' || e.target.className === 'pth big') { e.target.className = e.target.className === 'pth' ? 'pth big' : 'pth'; return; }      /* 付けた写真＝押すと大きく・もう一度で戻る */
   if (e.target.getAttribute && e.target.getAttribute('data-p')) { PICK = Date.now(); return; }      /* 写真をえらぶ画面を開いた */
   var cp = e.target.closest ? e.target.closest('.cpy') : null;
@@ -450,10 +463,11 @@ form.addEventListener('click', function(e){
   if (o && o[3]) { var d = $(q).querySelector('details.memo'); if (d) d.open = true; $(q).querySelector('textarea').focus(); return; }
   if (nx) setTimeout(function(){ nx.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
 });
+form.addEventListener('input', function(e){ var q = e.target.getAttribute && e.target.getAttribute('data-m'); if (q) mst(q); });
 form.addEventListener('change', function(e){
   var pq = e.target.getAttribute && e.target.getAttribute('data-p'); if (pq) { PICK = 0; if (S.A[pq] === '保留') send(pq, 'a', ''); sendPhotos(pq, e.target.files || []); e.target.value = ''; return; }
   var q = e.target.getAttribute && e.target.getAttribute('data-m'); if (!q) return;
-  var v = e.target.value.replace(/\s+$/, ''); if (v !== (S.M[q] || '')) send(q, 'm', v);
+  saveMemo(q, e.target);
 });
 if (!K) { $('now').textContent = 'リンクが正しくありません。届いたリンクをそのまま押してください。'; }
 else {
