@@ -107,6 +107,9 @@ textarea.ans{min-height:84px}
 .phbtn input{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 .pcount{font-size:14px;color:var(--sub)}
 .phbtn.sub{background:#fff;color:var(--red);border:1.5px solid var(--red);padding:9px 16px}
+.pths{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pths:empty{display:none}
+.pth{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #ddd;cursor:pointer}
+.pth.big{width:100%;height:auto;object-fit:contain}
 .free{margin-top:12px}.freel{font-size:14px;color:var(--sub);margin-bottom:4px}
 .savebtn{font:inherit;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:10px;padding:10px 20px;min-height:44px;cursor:pointer}
 .foot2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;min-height:36px}
@@ -223,11 +226,11 @@ function build(b){
     if (q.img) h += (q.link ? '<a href="' + esc(q.link) + '" target="_blank" rel="noopener">' : '') + '<img class="pic' + (q.thumb ? ' th' : '') + '" alt="" data-img="' + q.img + '">' + (q.link ? '</a>' : '');
     if (q.link) h += '<p class="cap"><a class="open" href="' + esc(q.link) + '" target="_blank" rel="noopener">▶ ' + esc(q.linkLabel || 'マニュアルを開く') + '</a></p>';
     h += (q.html || '');
-    var att = B.attach ? '<div class="ph att"><label class="phbtn sub">写真を付ける<input type="file" accept="image/*" data-p="' + q.id + '"></label><span class="pcount"></span></div>' : '';      /* 答えに写真を付ける（attach のボードだけ） */
+    var att = B.attach ? '<div class="ph att"><label class="phbtn sub">写真を付ける<input type="file" accept="image/*" data-p="' + q.id + '"></label><span class="pcount"></span></div><div class="pths"></div>' : '';      /* 答えに写真を付ける（attach のボードだけ） */
     if (q.type === 'text') {
       h += '<textarea class="ans" data-m="' + q.id + '" placeholder="' + esc(q.ph || 'ここに書いてください') + '"></textarea><div class="row"><button type="button" class="savebtn">保存する</button></div>' + att + '<div class="opts"><button type="button" class="opt skip mtg" data-q="' + q.id + '" data-v="MTG"><span class="t">MTGで相談したい</span></button></div>';
     } else if (q.type === 'photo') {      /* 写真を送る設問＝端末で小さくしてから送る。届いた枚数だけ表示する */
-      h += '<div class="ph"><label class="phbtn">写真をえらぶ<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
+      h += '<div class="ph"><label class="phbtn">写真をえらぶ<input type="file" accept="image/*" multiple data-p="' + q.id + '"></label><span class="pcount"></span></div><div class="pths"></div><details class="memo"><summary>ひとこと（書かなくて大丈夫です）</summary><textarea data-m="' + q.id + '" placeholder="補足があれば"></textarea></details>';
     } else {
       h += '<div class="opts two">';
       q.o.forEach(function(o){ h += '<button type="button" class="opt" data-q="' + q.id + '" data-v="' + o[0] + '"><span class="k">' + o[0] + '</span><span class="t">' + esc(o[1]) + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '') + '</span></button>'; });
@@ -250,7 +253,7 @@ function paint(){
     card.querySelector('.kdl').innerHTML = (done || isMtg(q)) ? kdHtml(S.K[q.id], S.T[q.id], 1) : '';
     card.querySelector('.fs').textContent = folded(q) ? (q.type === 'photo' ? '写真 ' + (S.P[q.id] || 0) + '枚' : B.attach ? ((v ? word(q, v) : (S.M[q.id] || '').trim() ? '記入あり' : '') + (S.P[q.id] ? '　写真 ' + S.P[q.id] + '枚' : '')) : q.type === 'text' ? '記入あり' : word(q, v)) + '　▼ 押すと開きます' : '';
     Array.prototype.forEach.call(card.querySelectorAll('.opt'), function(b){ var on = b.getAttribute('data-v') === v; b.className = b.className.replace(/ on$/, '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    if (q.type === 'photo' || B.attach) { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : q.type === 'photo' ? 'まだ届いていません' : '') + (pw ? '（送信中 ' + pw + '枚）' : '') + (PE[q.id] ? '　' + PE[q.id] : ''); }
+    if (q.type === 'photo' || B.attach) { var pc = card.querySelector('.pcount'), pn = S.P[q.id] || 0, pw = PW[q.id] || 0; pc.textContent = (pn ? '届いた写真：' + pn + '枚' : q.type === 'photo' ? 'まだ届いていません' : '') + (pw ? '（送信中 ' + pw + '枚）' : '') + (PE[q.id] ? '　' + PE[q.id] : ''); if (pn) thumbs(q.id); }
     var ta = card.querySelector('textarea');
     if (document.activeElement !== ta && ta.value !== (S.M[q.id] || '')) { ta.value = S.M[q.id] || ''; var dm = card.querySelector('details.memo'); if (dm && ta.value) dm.open = true; }
     $('sv_' + q.id).textContent = (done && S.T[q.id]) ? '保存済み　' + fmt(S.T[q.id]) : (isMtg(q) ? 'MTGで相談　' + fmt(S.T[q.id]) : '');
@@ -298,6 +301,18 @@ function send(q, k, v){
     .then(function(r){ return r.json(); })
     .then(function(x){ busy--; if (!x.ok) throw new Error(x.error || 'ng'); if (!busy) take(x.state); setStat('保存しました'); })
     .catch(function(){ busy--; setStat('保存できませんでした。もう一度お願いします', true); });
+}
+var PT = {}, PTB = {}, PTI = {};      /* PT＝付けた写真（設問ごと・画面で見る用）／PTB＝いま取りに行っている印 */
+function thumbs(q){      /* 付けた写真を、足りない分だけ1枚ずつ取ってきて並べる。押すと大きくなる */
+  var card = $(q), box = card && card.querySelector('.pths'); if (!box) return;
+  var n = S.P[q] || 0; if (!n && PT[q] && PT[q].length) { PT[q] = []; PTI[q] = 0; }
+  var have = PT[q] || (PT[q] = []), at = PTI[q] || 0;      /* at＝次に取りに行く番号（読めない写真があっても、そこで止まらず次へ進む） */
+  if (box.childElementCount !== have.length) { box.innerHTML = ''; have.forEach(function(d){ var im = document.createElement('img'); im.className = 'pth'; im.alt = '付けた写真'; im.src = d; box.appendChild(im); }); }
+  if (at >= n || PTB[q]) return;
+  PTB[q] = 1;
+  fetch(API + '?k=' + encodeURIComponent(K) + '&ph=' + encodeURIComponent(q) + '&i=' + at + '&_=' + Date.now()).then(function(r){ return r.json(); })
+    .then(function(x){ PTB[q] = 0; if (!x || (!x.ok && x.error !== 'gone')) return; PTI[q] = at + 1; if (x.data && x.data.indexOf('data:image/jpeg;base64,') === 0) have.push(x.data); thumbs(q); })
+    .catch(function(){ PTB[q] = 0; });
 }
 var PW = {}, PE = {}, PICK = 0;      /* PE＝写真ごとの、消えない知らせ／PICK＝写真をえらぶ画面を開いた時刻（その間は画面を組み立て直さない） */
 /* 写真＝長い辺 1600 に縮めて JPEG にしてから、1枚ずつ送る */
@@ -411,6 +426,7 @@ document.addEventListener('click', function(e){
   setTimeout(function(){ c.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60);
 });
 form.addEventListener('click', function(e){
+  if (e.target.className === 'pth' || e.target.className === 'pth big') { e.target.className = e.target.className === 'pth' ? 'pth big' : 'pth'; return; }      /* 付けた写真＝押すと大きく・もう一度で戻る */
   if (e.target.getAttribute && e.target.getAttribute('data-p')) { PICK = Date.now(); return; }      /* 写真をえらぶ画面を開いた */
   var cp = e.target.closest ? e.target.closest('.cpy') : null;
   if (cp) {      /* 文面をコピー */
